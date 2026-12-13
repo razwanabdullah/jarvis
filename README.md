@@ -48,10 +48,10 @@ Edit `.env`:
 | `JARVIS_MODEL` | `claude-sonnet-5-5` (smartest) or `claude-haiku-5-5` (faster, cheaper) |
 | `JARVIS_VOICE` | Any Microsoft neural voice, e.g. `en-GB-RyanNeural`, `en-US-GuyNeural`, `en-GB-SoniaNeural` |
 | `JARVIS_CITY` / `JARVIS_NEWS_REGION` | Weather city and news country |
+| `JARVIS_BRIEFING_ON_START` | `1` to get your briefing every time Jarvis starts |
 
 To give Jarvis background about you (your job, projects, interests), write a few lines in an
 `about_me.txt` file next to `app.py`. It stays on your PC and is never committed.
-| `JARVIS_BRIEFING_ON_START` | `1` to get your briefing every time Jarvis starts |
 
 ## How it works
 
