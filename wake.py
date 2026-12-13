@@ -48,7 +48,9 @@ class WakeWord:
         while self.running:
             if self.paused.is_set():
                 if stream is not None:       # release the mic while Jarvis listens/speaks
-                    stream.stop(); stream.close(); stream = None
+                    stream.stop()
+                    stream.close()
+                    stream = None
                 time.sleep(0.1)
                 continue
             if stream is None:
