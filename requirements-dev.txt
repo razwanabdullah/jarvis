@@ -1,0 +1,10 @@
+# Just what the tests need: the app's core, without the Windows-only GUI and audio packages.
+anthropic>=0.40
+python-dotenv
+requests
+feedparser
+psutil
+python-docx
+pypdf
+pytest
+ruff

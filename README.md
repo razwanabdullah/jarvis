@@ -1,5 +1,9 @@
 # J.A.R.V.I.S.: a personal AI assistant for Windows
 
+[![tests](https://github.com/razwanabdullah/jarvis/actions/workflows/tests.yml/badge.svg)](https://github.com/razwanabdullah/jarvis/actions/workflows/tests.yml)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
+![Claude API](https://img.shields.io/badge/Claude%20API-tool%20use%20%2B%20vision-d97757)
+
 A voice-controlled desktop assistant powered by Claude. Talk to it ("Hey Jarvis..."), and it can
 see your screen, control your PC, run your morning briefing, and write your documents. It all runs
 from a sci-fi HUD.
@@ -77,6 +81,31 @@ wake.py           "Hey Jarvis" wake word
 tools/            pc.py · control.py · briefing.py · work.py · extras.py
 ui/index.html     The HUD
 ```
+
+### Design decisions
+- **One tool registry.** Each skill is a plain Python function with a `@tool(...)` decorator that
+  also builds its JSON schema for Claude, so the code and the schema can't drift apart. Tests check
+  every schema against its function signature.
+- **Bounded agent loop.** At most 25 tool rounds per request. Tool errors go back to Claude as
+  `is_error` results instead of crashing, and a failed request is rolled back so the history is
+  never left half-finished.
+- **Cost control.** Screenshots are dropped from the history once answered, old turns are trimmed
+  only at a clean user message, and tool output is capped at 12,000 characters.
+- **Human in the loop.** Commands, deletes, force-quits and power actions all go through one
+  `ask_permission` hook (a Yes/No card in the HUD, a prompt in the console).
+
+## Tests
+The core runs on any OS, so it is tested on Linux and Windows with Python 3.11 and 3.13 on every
+push. Claude and the network are replaced by fakes, so the tests need no API key.
+
+```
+pip install -r requirements-dev.txt
+pytest
+```
+
+They cover the agent loop (tool round trips, error reporting, retries, history trimming), all 32
+tool schemas, memory and to-dos, reading and writing documents, weather parsing, and the safety
+prompts (a denied delete or command never runs).
 
 ## Tech
 Python · Anthropic Claude API (tool use, vision) · pywebview · SpeechRecognition · edge-tts ·
