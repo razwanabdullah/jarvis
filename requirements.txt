@@ -1,0 +1,24 @@
+anthropic>=0.40
+python-dotenv
+rich
+requests
+feedparser
+psutil
+pywebview
+SpeechRecognition
+sounddevice
+edge-tts
+pyttsx3
+python-docx
+pypdf
+pillow
+pyautogui
+pyperclip
+pygetwindow
+send2trash
+screen-brightness-control
+google-api-python-client
+google-auth-oauthlib
+google-auth-httplib2
+audioop-lts; python_version >= "3.13"
+standard-aifc; python_version >= "3.13"
