@@ -111,6 +111,10 @@ prompts (a denied delete or command never runs).
 Python · Anthropic Claude API (tool use, vision) · pywebview · SpeechRecognition · edge-tts ·
 openWakeWord · PyAutoGUI · Gmail API · Open-Meteo
 
+## Licence
+
+MIT. See [LICENSE](LICENSE).
+
 ## Author
 **Razwan Abdullah**
 [GitHub](https://github.com/razwanabdullah) · [LinkedIn](https://www.linkedin.com/in/razwan-abdullah/)
