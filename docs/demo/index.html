@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>J.A.R.V.I.S. live demo</title>
+<meta name="description" content="Interactive demo of Jarvis, a Claude-powered voice assistant for Windows. Replays sample conversations; no AI calls.">
+<style>
+  /* colours and panel style taken from ui/index.html (the real HUD) */
+  :root {
+    --bg: #04070d; --panel: rgba(10, 22, 38, 0.72); --line: rgba(80, 200, 255, 0.18);
+    --cyan: #4fd8ff; --cyan-dim: #1d6f8f; --text: #d6f4ff; --muted: #8fb3c7;
+    --green: #4dffb0; --amber: #ffb547; --red: #ff5d6c;
+    --accent: var(--cyan);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: var(--bg); }
+  body {
+    min-height: 100vh; color: var(--text); line-height: 1.5;
+    background: radial-gradient(ellipse at 50% 0, #0b1b2e 0, var(--bg) 900px) var(--bg);
+    font-family: "Segoe UI", "Inter", system-ui, sans-serif;
+  }
+  body.thinking, body.waiting { --accent: var(--amber); }
+  body.speaking { --accent: #7fe6ff; }
+  a { color: var(--cyan); }
+  button { font: inherit; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+  .app { max-width: 1100px; margin: 0 auto; padding: 18px 20px 40px; }
+  header { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between;
+           border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+  h1 { font-weight: 600; letter-spacing: .45em; font-size: 22px; color: var(--cyan);
+       text-shadow: 0 0 18px rgba(79, 216, 255, .55); }
+  .pill { font-size: 11px; letter-spacing: .2em; text-transform: uppercase; padding: 5px 12px;
+          border: 1px solid var(--accent); color: var(--accent); border-radius: 20px; transition: all .3s; }
+  .notice { margin: 14px 0; padding: 10px 14px; border: 1px solid var(--amber); border-radius: 6px;
+            color: #ffe3b8; background: rgba(255, 181, 71, .08); font-size: 14px; }
+
+  .grid { display: grid; grid-template-columns: 300px 1fr; gap: 18px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 16px 18px; }
+  h2 { font-size: 12px; letter-spacing: .3em; color: var(--muted); font-weight: 600; margin-bottom: 12px; }
+  .cmds { list-style: none; display: grid; gap: 8px; }
+  .cmds button { width: 100%; text-align: left; padding: 10px 12px; border-radius: 5px; color: var(--text);
+                 background: rgba(79, 216, 255, .06); border: 1px solid var(--line); }
+  .cmds button:hover:not(:disabled) { border-color: var(--cyan); }
+  .cmds button:disabled { opacity: .5; cursor: default; }
+  .cmds small { display: block; color: var(--muted); font-size: 12px; }
+  .row { display: flex; gap: 10px; align-items: center; margin-top: 14px; flex-wrap: wrap; }
+  .ghost { padding: 7px 12px; border-radius: 5px; background: none; color: var(--cyan); border: 1px solid var(--cyan-dim); }
+
+  .core { width: 64px; height: 64px; border-radius: 50%; flex: none; border: 3px solid var(--accent);
+          box-shadow: 0 0 22px var(--accent), inset 0 0 18px var(--accent); transition: all .4s; }
+  body.thinking .core, body.waiting .core { animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 50% { transform: scale(.88); } }
+  .status { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
+
+  .log { display: grid; gap: 10px; min-height: 320px; align-content: start; }
+  .msg { padding: 10px 14px; border-radius: 6px; max-width: 92%; }
+  .msg b { display: block; font-size: 11px; letter-spacing: .2em; color: var(--muted); font-weight: 600; }
+  .user { justify-self: end; background: rgba(77, 255, 176, .08); border: 1px solid rgba(77, 255, 176, .35); }
+  .jarvis { background: rgba(79, 216, 255, .08); border: 1px solid rgba(79, 216, 255, .35); }
+  .tool { font: 13px/1.45 Consolas, "Cascadia Mono", monospace; border-left: 3px solid var(--amber);
+          background: rgba(255, 181, 71, .06); padding: 8px 12px; border-radius: 4px; overflow-wrap: anywhere; }
+  .tool .out { color: var(--green); white-space: pre-wrap; }
+  .perm { border: 1px solid var(--amber); border-radius: 6px; padding: 10px 14px; margin: 8px 0;
+          font-family: "Segoe UI", system-ui, sans-serif; }
+  .perm .row button { padding: 7px 16px; border-radius: 5px; border: 0; font-weight: 600; color: #04070d; }
+  .allow { background: var(--green); } .deny { background: var(--red); }
+  .empty { color: var(--muted); font-size: 14px; }
+  footer { margin-top: 18px; color: var(--muted); font-size: 13px; }
+
+  @media (max-width: 760px) {
+    .grid { grid-template-columns: 1fr; }
+    h1 { font-size: 18px; letter-spacing: .3em; }
+    .msg { max-width: 100%; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>J.A.R.V.I.S.</h1>
+    <span class="pill" id="pill">Idle</span>
+  </header>
+
+  <p class="notice"><strong>Demo with sample responses.</strong> This page replays example conversations to
+    show how Jarvis works. It makes no AI calls, uses no API key and controls nothing on your device.
+    The real Jarvis is a Python app for Windows that uses the Claude API:
+    <a href="https://github.com/razwanabdullah/jarvis">see the code on GitHub</a>.</p>
+
+  <div class="grid">
+    <nav class="panel" aria-labelledby="cmds-h">
+      <h2 id="cmds-h">TRY A COMMAND</h2>
+      <ul class="cmds" id="cmds"></ul>
+      <div class="row">
+        <button class="ghost" id="voice" type="button" aria-pressed="false" hidden>Speak replies: off</button>
+        <button class="ghost" id="clear" type="button">Clear</button>
+      </div>
+    </nav>
+
+    <main class="panel">
+      <div class="status">
+        <div class="core" aria-hidden="true"></div>
+        <p>You ask, Claude picks a tool, Jarvis runs it on your PC and sends the result back,
+          then Claude replies. Risky actions wait for your ALLOW.</p>
+      </div>
+      <h2>CONVERSATION</h2>
+      <div class="log" id="log" aria-live="polite">
+        <p class="empty" id="empty">Pick a command to see Jarvis handle it.</p>
+      </div>
+    </main>
+  </div>
+
+  <footer>Tool names, arguments and results match Jarvis's real tools in
+    <a href="https://github.com/razwanabdullah/jarvis/tree/main/tools">tools/</a>.
+    Times and dates come from your browser clock.</footer>
+</div>
+
+<!-- Sample conversations. tests/test_demo.py checks every tool name here exists in tools/. -->
+<script type="application/json" id="scenarios">
+[
+  {"say": "Open Excel", "hint": "Opens an app",
+   "tools": [{"name": "open_app", "args": {"name": "excel"}, "result": "Opened excel."}],
+   "reply": "Excel is open, sir."},
+  {"say": "What time is it?", "hint": "Time, date and battery",
+   "tools": [{"name": "system_status", "args": {},
+              "result": {"time": "{time}", "date": "{date}", "cpu_percent": 12.4, "memory_percent": 48.1, "battery_percent": 86, "charging": true}}],
+   "reply": "It's {time}, sir. Battery is at 86 percent and charging."},
+  {"say": "Good morning, Jarvis", "hint": "Daily briefing",
+   "tools": [
+     {"name": "get_weather", "args": {},
+      "result": {"city": "London", "country": "United Kingdom", "now": "7.2°C, feels like 4.9°C, partly cloudy", "humidity_percent": 81, "today_high_low": "9.1°C / 3.4°C", "chance_of_rain_percent": 20}},
+     {"name": "check_email", "args": {},
+      "result": {"unread_count_shown": 2, "emails": [
+        {"from": "Recruiting Team <jobs@example.com>", "subject": "Interview slot confirmed", "snippet": "Thanks for your time. Your interview is booked for Thursday at 11am..."},
+        {"from": "Library <no-reply@example.org>", "subject": "Book due tomorrow", "snippet": "A reminder that one item on your account is due back tomorrow."}]}},
+     {"name": "list_todos", "args": {}, "result": ["Review the project plan", "Call the bank"]},
+     {"name": "get_news", "args": {}, "result": [{"title": "Sample headline: city council approves new cycle lanes", "published": ""}, {"title": "Sample headline: tech firms report strong quarter", "published": ""}]}
+   ],
+   "reply": "Good morning, sir. It's 7 degrees and partly cloudy, with a 20 percent chance of rain. You have two unread emails, one confirming your interview on Thursday. Two to-dos today: review the project plan and call the bank."},
+  {"say": "Play lo-fi study music on YouTube", "hint": "Searches the web",
+   "tools": [{"name": "open_website", "args": {"target": "lo-fi study music", "site": "youtube"},
+              "result": "Opened https://www.youtube.com/results?search_query=lo-fi%20study%20music"}],
+   "reply": "I've opened YouTube with lo-fi study music, sir."},
+  {"say": "Find my budget report and open it", "hint": "Searches your files",
+   "tools": [{"name": "search_files", "args": {"query": "budget report"}, "result": ["C:\\Users\\you\\Documents\\Budget report 2026.xlsx"]},
+             {"name": "open_file", "args": {"path": "C:\\Users\\you\\Documents\\Budget report 2026.xlsx"}, "result": "Opened Budget report 2026.xlsx."}],
+   "reply": "Found it in Documents. Budget report 2026 is open."},
+  {"say": "Set a 10 minute timer for tea", "hint": "Timers and reminders",
+   "tools": [{"name": "set_timer", "args": {"minutes": 10, "label": "tea"}, "result": "Timer set for 10 minutes (tea), ringing at {ring}."}],
+   "reply": "Timer set, sir. I'll tell you at {ring}."},
+  {"say": "Turn the volume down a bit", "hint": "Volume and media",
+   "tools": [{"name": "set_volume", "args": {"action": "down", "level": 20}, "result": "Volume down by about 20%."}],
+   "reply": "Turned it down by about 20 percent."},
+  {"say": "Remember that my notice period is 30 days", "hint": "Memory across sessions",
+   "tools": [{"name": "remember", "args": {"fact": "My notice period is 30 days."}, "result": "Remembered: My notice period is 30 days."}],
+   "reply": "Noted, sir. I'll remember that."},
+  {"say": "Delete the Old Screenshots folder on my Desktop", "hint": "Asks before risky actions",
+   "tools": [{"name": "manage_files", "args": {"action": "delete", "path": "~/Desktop/Old Screenshots"},
+              "permission": "Move 'C:\\Users\\you\\Desktop\\Old Screenshots' to the Recycle Bin?",
+              "result": "Moved to the Recycle Bin: Old Screenshots", "denied": "The user said no."}],
+   "reply": "Done. The Old Screenshots folder is in the Recycle Bin, so you can restore it if needed.",
+   "deniedReply": "Understood, sir. I've left the folder where it is."}
+]
+</script>
+
+<script>
+const scenarios = JSON.parse(document.getElementById("scenarios").textContent);
+const log = document.getElementById("log"), pill = document.getElementById("pill");
+const voiceBtn = document.getElementById("voice");
+const canSpeak = "speechSynthesis" in window;
+let speak = false, busy = false;
+
+const wait = ms => new Promise(r => setTimeout(r, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : ms));
+function fill(text) {
+  const ring = new Date(Date.now() + 10 * 60000).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+  return text.replace(/\{time\}/g, new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }))
+             .replace(/\{date\}/g, new Date().toLocaleDateString("en-GB", { weekday: "long", day: "2-digit", month: "long", year: "numeric" }))
+             .replace(/\{ring\}/g, ring);
+}
+function setState(s) { document.body.className = s; pill.textContent = s; }
+function add(cls, html, parent = log) {
+  document.getElementById("empty")?.remove();
+  const el = document.createElement("div");
+  el.className = cls;
+  el.innerHTML = html;
+  parent.append(el);
+  el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  return el;
+}
+const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const show = v => esc(fill(typeof v === "string" ? v : JSON.stringify(v, null, 1)));
+
+function say(text) {
+  add("msg jarvis", `<b>JARVIS</b>${esc(text)}`);
+  if (!speak) return Promise.resolve();
+  return new Promise(done => {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "en-GB";
+    u.onend = u.onerror = done;
+    speechSynthesis.speak(u);
+  });
+}
+
+function askPermission(question, parent) {  // mirrors the ALLOW / DENY card in the real HUD
+  const card = add("perm", `<b>APPROVAL NEEDED</b><p>${esc(question)}</p>
+    <div class="row"><button class="allow" type="button">ALLOW</button><button class="deny" type="button">DENY</button></div>`, parent);
+  const [allow, deny] = card.querySelectorAll("button");
+  allow.focus();
+  return new Promise(resolve => {
+    const pick = ok => { card.querySelector(".row").textContent = ok ? "Allowed." : "Denied."; resolve(ok); };
+    allow.onclick = () => pick(true);
+    deny.onclick = () => pick(false);
+  });
+}
+
+async function run(sc) {
+  busy = true;
+  document.querySelectorAll(".cmds button").forEach(b => b.disabled = true);
+  add("msg user", `<b>YOU</b>${esc(sc.say)}`);
+  setState("thinking");
+  let allowed = true;
+  for (const t of sc.tools) {
+    await wait(700);
+    const card = add("tool", `→\u00a0${t.name}(${esc(JSON.stringify(t.args))})`);
+    if (t.permission) {
+      setState("waiting");
+      if (speak) speechSynthesis.speak(new SpeechSynthesisUtterance("I need your approval for this one, sir."));
+      allowed = await askPermission(t.permission, card);
+      setState("thinking");
+    }
+    await wait(500);
+    card.insertAdjacentHTML("beforeend", `<div class="out">${show(allowed ? t.result : t.denied)}</div>`);
+  }
+  await wait(600);
+  setState("speaking");
+  await say(fill(allowed ? sc.reply : sc.deniedReply));
+  setState("idle");
+  document.querySelectorAll(".cmds button").forEach(b => b.disabled = false);
+  busy = false;
+}
+
+const list = document.getElementById("cmds");
+scenarios.forEach(sc => {
+  const li = document.createElement("li");
+  li.innerHTML = `<button type="button">“${esc(sc.say)}”<small>${esc(sc.hint)}</small></button>`;
+  li.firstChild.onclick = () => busy || run(sc);
+  list.append(li);
+});
+
+if (canSpeak) {
+  voiceBtn.hidden = false;
+  voiceBtn.onclick = () => {
+    speak = !speak;
+    if (!speak) speechSynthesis.cancel();
+    voiceBtn.textContent = `Speak replies: ${speak ? "on" : "off"}`;
+    voiceBtn.setAttribute("aria-pressed", speak);
+  };
+}
+document.getElementById("clear").onclick = () => {
+  if (busy) return;
+  log.innerHTML = '<p class="empty" id="empty">Pick a command to see Jarvis handle it.</p>';
+};
+</script>
+</body>
+</html>

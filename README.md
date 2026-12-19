@@ -8,6 +8,8 @@ A voice-controlled desktop assistant powered by Claude. Talk to it ("Hey Jarvis.
 see your screen, control your PC, run your morning briefing, and write your documents. It all runs
 from a sci-fi HUD.
 
+**Live demo:** [razwanabdullah.github.io/jarvis](https://razwanabdullah.github.io/jarvis/). Replays sample conversations in your browser (no AI calls, no install).
+
 ![Jarvis HUD](docs/hud.png)
 
 ## What it can do
